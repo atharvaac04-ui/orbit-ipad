@@ -15,7 +15,7 @@ export const STYLE_NAMES = {
 };
 
 function loadSettings() {
-  const d = { style: 'vinyl', mic: true, edgeGlow: true, chatScheme: 0, vinylColor: 'album' };
+  const d = { style: 'vinyl', edgeGlow: true, chatScheme: 0, vinylColor: 'album' };
   try { Object.assign(d, JSON.parse(localStorage.getItem('orbit.settings') || '{}')); } catch {}
   if (!STYLES.includes(d.style)) d.style = 'vinyl';
   return d;

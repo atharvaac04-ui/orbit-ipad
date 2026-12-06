@@ -1,6 +1,6 @@
 // Orbit for iPad — app shell: screens, the frame loop, controls, swipes, settings, keep-awake.
 import { player, settings, setSetting, on, emit, now, position, STYLES, STYLE_NAMES, rgba } from './core.js';
-import { bands, bass, beats, startMic, stopMic, micStatus, hearingMusic, resume } from './audio.js';
+import { bands, bass, beats } from './audio.js';
 import * as spotify from './spotify.js';
 import { createVinyl } from './viz/vinyl.js';
 import { createConstellation } from './viz/constellation.js';
@@ -22,7 +22,7 @@ let viz = null, glow = null, running = false, lastT = 0, W = 0, H = 0;
 
 // ---------- Screens ----------
 function show(id) {
-  for (const p of ['setup', 'welcome', 'start']) $(p).classList.toggle('hidden', p !== id);
+  for (const p of ['setup', 'welcome']) $(p).classList.toggle('hidden', p !== id);
 }
 
 async function boot() {
@@ -46,13 +46,13 @@ $('connect').onclick = () => spotify.login();
 
 function enterStage() {
   $('stage').classList.remove('hidden');
-  if (settings.mic) show('start'); else { show(null); startEverything(); }
+  show(null);
+  startEverything();
 }
 
-$('start').addEventListener('click', () => { show(null); startEverything(true); });
 
 let started = false;
-async function startEverything(fromTap = false) {
+function startEverything() {
   if (started) return;
   started = true;
   if (!DEMO) spotify.startPolling();
@@ -62,7 +62,6 @@ async function startEverything(fromTap = false) {
   onResize();
   running = true;
   requestAnimationFrame(loop);
-  if (fromTap && settings.mic) { await startMic(); updateSheet(); }
   if (!localStorage.getItem('orbit.swipeHint')) {
     localStorage.setItem('orbit.swipeHint', '1');
     setTimeout(() => toast('Swipe to change the visual'), 1500);
@@ -187,7 +186,7 @@ $('openSpotify').onclick = () => spotify.openSpotify();
 // Touches: wake the controls, swipe between visuals
 let down = null;
 $('stage').addEventListener('pointerdown', e => {
-  lastTouch = now(); resume();
+  lastTouch = now();
   if (e.target.closest('button')) return;
   down = { x: e.clientX, y: e.clientY, t: now() };
 });
@@ -238,26 +237,14 @@ on('auth-lost', () => { running = false; location.reload(); });
 
 // ---------- Settings sheet ----------
 function updateSheet() {
-  $('swMic').classList.toggle('on', settings.mic);
   $('swGlow').classList.toggle('on', settings.edgeGlow);
   for (const b of $('segChat').children) b.classList.toggle('on', Number(b.dataset.v) === settings.chatScheme);
   for (const b of $('segVinyl').children) b.classList.toggle('on', b.dataset.v === settings.vinylColor);
-  const st = micStatus();
-  $('micSub').textContent = !settings.mic ? 'Off — visuals use a built-in beat'
-    : st === 'denied' ? 'Microphone blocked. Allow it for this site in Settings › Apps › Safari, then reopen Orbit.'
-    : st === 'unsupported' ? 'Microphone not available here — using a built-in beat'
-    : st === 'live' ? (hearingMusic() ? 'Listening — hearing your music' : 'Listening. With headphones, a built-in beat takes over.')
-    : 'Uses the microphone';
 }
 $('more').onclick = () => { lastTouch = now(); updateSheet(); $('sheet').classList.add('on'); };
 $('closeSheet').onclick = () => $('sheet').classList.remove('on');
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('sheet').classList.remove('on'); });
 setInterval(() => { if ($('sheet').classList.contains('on')) updateSheet(); }, 1000);
-$('swMic').onclick = async () => {
-  setSetting('mic', !settings.mic);
-  if (settings.mic) await startMic(); else stopMic();
-  updateSheet();
-};
 $('swGlow').onclick = () => { setSetting('edgeGlow', !settings.edgeGlow); applyStyleChrome(); updateSheet(); };
 $('segVinyl').onclick = e => { const v = e.target.dataset?.v; if (v) { setSetting('vinylColor', v); updateSheet(); } };
 $('segChat').onclick = e => { const v = e.target.dataset?.v; if (v != null) { setSetting('chatScheme', Number(v)); updateSheet(); } };
@@ -288,7 +275,7 @@ function release() {
   if (videoOn) { $('keepAwake').pause(); videoOn = false; }
 }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { wantLock = false; lastT = 0; resume(); }   // re-acquire on return (iPadOS drops it)
+  if (!document.hidden) { wantLock = false; lastT = 0; }   // re-acquire on return (iPadOS drops it)
 });
 document.addEventListener('pointerdown', () => { if (wantLock && !lock && !videoOn) acquire(); }, { passive: true });
 

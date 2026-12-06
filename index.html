@@ -136,8 +136,6 @@
   .step b { width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.14); display: grid; place-items: center; flex: none; font-size: 15px; }
   .step svg { width: 22px; height: 22px; vertical-align: -5px; fill: #0a84ff; }
   .linkish { color: rgba(255,255,255,.55); text-decoration: underline; font-size: 15px; }
-  #start { cursor: pointer; }
-  #start .hint { font-size: 17px; color: rgba(255,255,255,.6); animation: pulse 2.4s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
 
   #sheet { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45);
@@ -212,15 +210,9 @@
   <div class="err" id="welcomeErr"></div>
 </div></div>
 
-<!-- Each launch, when the mic is on: one tap lets Orbit listen -->
-<div id="start" class="panel hidden"><div class="card">
-  <div class="logo"></div><h1>Orbit</h1>
-  <div class="hint">Tap anywhere to start</div>
-</div></div>
 
 <div id="sheet"><div class="box">
   <h2>Settings <button class="x" id="closeSheet" aria-label="Close">✕</button></h2>
-  <div class="row"><div><div class="lbl">React to the music</div><div class="sub" id="micSub">Uses the microphone</div></div><button class="switch" id="swMic" aria-label="Microphone"></button></div>
   <div class="row"><div><div class="lbl">Screen-edge glow</div></div><button class="switch" id="swGlow" aria-label="Edge glow"></button></div>
   <div class="row"><div><div class="lbl">Record colour</div></div><div class="seg" id="segVinyl"><button data-v="album">Album</button><button data-v="amber">Amber</button><button data-v="black">Black</button><button data-v="picture">Picture</button></div></div>
   <div class="row"><div><div class="lbl">Messages colours</div></div><div class="seg" id="segChat"><button data-v="0">Classic</button><button data-v="1">Album</button></div></div>
