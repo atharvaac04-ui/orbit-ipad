@@ -1,34 +1,56 @@
 // Vinyl Deck: a big record half off the left edge, spin-up / coast-down physics, a tonearm that
 // tracks through the song, the album art as the label, and kinetic lyrics beside it.
 // Port of Vinyl.swift (amber vinyl, glow-under-record off — same as the Mac defaults).
-import { player, progress, position, rng, easeOut3, fitCanvas, el } from '../core.js';
+import { player, settings, progress, position, rng, easeOut3, fitCanvas, el, rgb2hsv, hsv2rgb } from '../core.js';
 import { createKinetic } from '../kinetic.js';
 
 const RPM33 = 200;              // 33⅓ rpm = 200°/s
 const ECC = 0.0009;             // records are never perfectly centred
 const AMBER = [[0.34, 0.15, 0.01, 0.96], [0.76, 0.43, 0.07, 0.92], [0.96, 0.63, 0.18, 0.95]];
+
+/** Record colours, same four choices as the Mac app (VinylArt.colors). */
+function vinylColors(tint, glow) {
+  if (tint === 'picture') return [[0, 0, 0, 0.18], [0, 0, 0, 0.12], [0, 0, 0, 0.38]];
+  if (tint === 'black') return [[0.02, 0.02, 0.025, 1], [0.055, 0.055, 0.065, 1], [0.1, 0.1, 0.11, 1]];
+  if (tint === 'album') {
+    const [h, s] = rgb2hsv(glow);
+    return [[...hsv2rgb(h, s, 0.26), 0.96], [...hsv2rgb(h, s * 0.95, 0.6), 0.93], [...hsv2rgb(h, s * 0.85, 0.86), 0.95]];
+  }
+  return AMBER;
+}
 const c4 = ([r, g, b, a]) => `rgba(${r * 255 | 0},${g * 255 | 0},${b * 255 | 0},${a})`;
 const gray = (w, a = 1) => `rgba(${Math.round(w * 255)},${Math.round(w * 255)},${Math.round(w * 255)},${a})`;
 
 function geometry(W, H) {
   const portrait = H > W;
-  const R = Math.min(H * 0.58, W * (portrait ? 0.34 : 0.42));
   const left = true, sx = 1;
-  const center = { x: 0, y: H * 0.5 };
-  const lyricsWidth = Math.max(0, W - 1.32 * R - 150);
+  let R, center, lyrics;
+  if (portrait) {
+    // Portrait: the record sits lower on the left edge and the lyrics get the full width above it.
+    R = Math.min(W * 0.56, H * 0.34);
+    center = { x: 0, y: H * 0.66 };
+    const top = Math.max(96, H * 0.07), bottom = center.y - R * 1.02;
+    lyrics = { show: true, width: W - 80, height: Math.max(160, bottom - top), cx: W / 2, cy: (top + Math.max(top + 160, bottom)) / 2,
+      fontSize: Math.min(W * 0.078, 64) };
+  } else {
+    R = Math.min(H * 0.58, W * 0.42);
+    center = { x: 0, y: H * 0.5 };
+    const width = Math.max(0, W - 1.32 * R - 150);
+    lyrics = { show: width > 220, width, height: H * 0.55, cx: 1.32 * R + 40 + width / 2, cy: H * 0.5, fontSize: Math.min(H * 0.058, 64) };
+  }
   return {
-    W, H, R, left, sx, center, lyricsWidth,
+    W, H, R, left, sx, center, lyrics,
     labelRadius: R * 0.34,
     pivot: { x: center.x + sx * 1.08 * R, y: center.y - 0.62 * R },
-    lyricsCenterX: 1.32 * R + 40 + lyricsWidth / 2,
     armBox: { x: center.x + 0.2 * R, y: center.y - 1.0 * R, w: 1.22 * R, h: 1.9 * R },
   };
 }
 
 // ---------- Record artwork (rendered once per song) ----------
-let discCache = { px: 0, canvas: null };
-function disc(px) {
-  if (discCache.px === px) return discCache.canvas;
+const discCache = new Map();
+function disc(px, cols) {
+  const key = px + '|' + cols.flat().map(v => v.toFixed(3)).join(',');
+  if (discCache.has(key)) return discCache.get(key);
   const cv = document.createElement('canvas'); cv.width = cv.height = px;
   const ctx = cv.getContext('2d');
   const S = px, R = S / 2, c = R;
@@ -37,7 +59,7 @@ function disc(px) {
   ctx.save();
   ring(R); ctx.clip();
   const grad = ctx.createRadialGradient(c, c, 0, c, c, R);
-  grad.addColorStop(0, c4(AMBER[0])); grad.addColorStop(0.62, c4(AMBER[1])); grad.addColorStop(1, c4(AMBER[2]));
+  grad.addColorStop(0, c4(cols[0])); grad.addColorStop(0.62, c4(cols[1])); grad.addColorStop(1, c4(cols[2]));
   ctx.fillStyle = grad; ctx.fillRect(0, 0, S, S);
   const step = Math.max(1.1, S / 1100);
   ctx.lineWidth = step * 0.6;
@@ -47,10 +69,10 @@ function disc(px) {
     ring(r); ctx.stroke();
   }
   for (const f of [0.47, 0.56, 0.66, 0.75, 0.85]) {          // glossy gaps between tracks
-    ctx.lineWidth = step * 3.5; ctx.strokeStyle = c4([...AMBER[1].slice(0, 3), 0.85]); ring(R * f); ctx.stroke();
+    ctx.lineWidth = step * 3.5; ctx.strokeStyle = c4([...cols[1].slice(0, 3), 0.85]); ring(R * f); ctx.stroke();
     ctx.lineWidth = step * 0.8; ctx.strokeStyle = gray(1, 0.14); ring(R * f - step); ctx.stroke();
   }
-  ctx.lineWidth = R * 0.02; ctx.strokeStyle = c4([...AMBER[2].slice(0, 3), 0.5]); ring(R * 0.977); ctx.stroke();
+  ctx.lineWidth = R * 0.02; ctx.strokeStyle = c4([...cols[2].slice(0, 3), 0.5]); ring(R * 0.977); ctx.stroke();
   for (let i = 0; i < 110; i++) {                              // pressing irregularities: make the spin visible
     const rr = R * g.range(0.37, 0.96), a0 = g.range(0, Math.PI * 2), span = g.range(0.08, 0.9);
     ctx.lineWidth = step * g.range(0.8, 4.5);
@@ -61,7 +83,8 @@ function disc(px) {
   ctx.lineWidth = step; ctx.strokeStyle = gray(0, 0.25); ring(R * 0.355); ctx.stroke();
   ctx.restore();
   ctx.strokeStyle = gray(1, 0.38); ctx.lineWidth = Math.max(1, S * 0.0025); ring(R - S * 0.0025); ctx.stroke();
-  discCache = { px, canvas: cv };
+  discCache.set(key, cv);
+  if (discCache.size > 3) discCache.delete(discCache.keys().next().value);
   return cv;
 }
 
@@ -101,11 +124,18 @@ function drawText(ctx, s, size, weight, cx, baselineY, maxWidth) {
   ctx.fillText(s, cx, baselineY);
 }
 
-function makeRecord(px, art, title, artist) {
-  const base = disc(px);
+function makeRecord(px, art, title, artist, tint, glow) {
+  const base = disc(px, vinylColors(tint, glow));
   const cv = document.createElement('canvas'); cv.width = cv.height = px;
   const ctx = cv.getContext('2d');
   const R = px / 2, c = R, lr = R * 0.34;
+  if (tint === 'picture' && art) {          // picture disc: the cover printed across the whole record
+    ctx.save();
+    ctx.beginPath(); ctx.arc(c, c, R, 0, Math.PI * 2); ctx.clip();
+    const aw = art.naturalWidth || art.width, ah = art.naturalHeight || art.height, sc = Math.max(px / aw, px / ah);
+    ctx.drawImage(art, c - aw * sc / 2, c - ah * sc / 2, aw * sc, ah * sc);
+    ctx.restore();
+  }
   ctx.drawImage(base, 0, 0);
   ctx.save();
   ctx.beginPath(); ctx.arc(c, c, lr, 0, Math.PI * 2); ctx.clip();
@@ -241,8 +271,11 @@ export function createVinyl(root) {
       x.save();
       circle(x, c.x, c.y, R * 0.985); x.clip();
       x.globalCompositeOperation = 'screen';
-      const conic = x.createConicGradient((-40) * Math.PI / 180, c.x, c.y);
-      [[0, 0], [0.07, 0.34], [0.15, 0], [0.47, 0], [0.55, 0.2], [0.63, 0], [1, 0]].forEach(([p, a]) => conic.addColorStop(p, `rgba(255,255,255,${a})`));
+      const stops = [[0, 0], [0.07, 0.34], [0.15, 0], [0.47, 0], [0.55, 0.2], [0.63, 0], [1, 0]];
+      let conic;
+      if (x.createConicGradient) conic = x.createConicGradient((-40) * Math.PI / 180, c.x, c.y);
+      else conic = x.createLinearGradient(c.x, c.y - R, c.x + R, c.y + R);      // iPadOS < 16.1
+      stops.forEach(([p, a]) => conic.addColorStop(p, `rgba(255,255,255,${a})`));
       x.beginPath(); x.arc(c.x, c.y, R * 0.985, 0, Math.PI * 2); x.arc(c.x, c.y, geo.labelRadius * 1.02, 0, Math.PI * 2);
       x.fillStyle = conic; x.fill('evenodd');
       const hs = { x: c.x + R * 0.5, y: c.y - R * 0.42 };
@@ -258,18 +291,19 @@ export function createVinyl(root) {
     }
     armOff.width = Math.ceil(geo.armBox.w * dpr) + 4; armOff.height = Math.ceil(geo.armBox.h * dpr) + 4;
     recordKey = '';                                   // re-render the record at the new size
-    const show = geo.lyricsWidth > 220;
-    kinetic.show(show);
-    if (show) kinetic.setBox({ fontSize: Math.min(H * 0.058, 64), width: geo.lyricsWidth, height: H * 0.55, alignment: 'left', cx: geo.lyricsCenterX, cy: H * 0.5 });
+    const L = geo.lyrics;
+    kinetic.show(L.show);
+    if (L.show) kinetic.setBox({ fontSize: L.fontSize, width: L.width, height: L.height, alignment: 'left', cx: L.cx, cy: L.cy });
   }
 
   function ensureRecord(t) {
     const tr = player.track;
     const px = Math.round(Math.min(2048, Math.max(256, geo.R * 2 * dpr)));
-    const key = `${px}|${tr?.id || ''}|${player.artVersion}`;
+    const tint = settings.vinylColor;
+    const key = `${px}|${tr?.id || ''}|${player.artVersion}|${tint}`;
     if (key === recordKey) return;
     recordKey = key;
-    const img = makeRecord(px, player.art, tr?.name || '', tr?.artist || '');
+    const img = makeRecord(px, player.art, tr?.name || '', tr?.artist || '', tint, player.palette.glow);
     if (!record) { record = img; return; }
     if (record.width !== img.width) { record = img; return; }   // resize: swap without sliding
     pending = img; slideStart = t; swapped = false;

@@ -6,10 +6,10 @@ export function createKinetic(parent) {
   const box = el('div', 'kinetic', parent);
   const layers = [el('div', 'k-layer', box), el('div', 'k-layer', box)];
   const state = [{ key: '' }, { key: '' }];
-  let fs = 46, align = 'right';
+  let fs = 46, align = 'right', boxW = 500;
 
   function setBox({ fontSize, width, height, alignment, cx, cy }) {
-    fs = fontSize; align = alignment;
+    fs = fontSize; align = alignment; boxW = width;
     Object.assign(box.style, {
       width: width + 'px', height: height + 'px', left: (cx - width / 2) + 'px', top: (cy - height / 2) + 'px',
       textShadow: `0 2px ${fs * 0.25}px rgba(0,0,0,.45)`,
@@ -28,11 +28,15 @@ export function createKinetic(parent) {
     const p = el('div', 'k-line', L);
     p.style.textAlign = align;
     p.style.lineHeight = fs * 0.92 + 'px';
+    // Long words on a narrow (portrait) screen: shrink the line so the longest word still fits.
+    const base = opts.size || fs;
+    const longest = Math.max(1, ...words.filter(w => !isMinor(w)).map(w => [...w].length));
+    const fit = Math.min(1, boxW / (longest * base * 0.66 * 1.38));
     s.spans = words.map(w => {
       const sp = el('span', 'k-word', p);
       sp.textContent = w.toUpperCase();
       const minor = isMinor(w);
-      const size = (opts.size || fs) * (minor ? 0.5 : 1);
+      const size = base * fit * (minor ? 0.5 : 1);
       sp.style.fontSize = size + 'px';
       sp.style.marginRight = fs * 0.2 + 'px';
       sp.style.opacity = minor ? '0.86' : '1';

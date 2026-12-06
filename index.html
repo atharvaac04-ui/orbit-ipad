@@ -154,7 +154,7 @@
   .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
   .switch.on { background: #34c759; } .switch.on::after { transform: translateX(20px); }
   .seg { display: flex; background: rgba(120,120,128,.24); border-radius: 9px; padding: 2px; flex: none; }
-  .seg button { padding: 7px 14px; border-radius: 7px; font-size: 14px; font-weight: 600; color: rgba(255,255,255,.8); }
+  .seg button { padding: 7px 12px; border-radius: 7px; font-size: 14px; font-weight: 600; color: rgba(255,255,255,.8); }
   .seg button.on { background: rgba(255,255,255,.22); color: #fff; }
   .danger { color: #ff453a; font-size: 17px; padding: 14px 0 4px; width: 100%; text-align: left; border-top: 1px solid rgba(255,255,255,.08); }
   .foot { font-size: 12px; color: rgba(255,255,255,.35); margin-top: 14px; text-align: center; }
@@ -222,6 +222,7 @@
   <h2>Settings <button class="x" id="closeSheet" aria-label="Close">✕</button></h2>
   <div class="row"><div><div class="lbl">React to the music</div><div class="sub" id="micSub">Uses the microphone</div></div><button class="switch" id="swMic" aria-label="Microphone"></button></div>
   <div class="row"><div><div class="lbl">Screen-edge glow</div></div><button class="switch" id="swGlow" aria-label="Edge glow"></button></div>
+  <div class="row"><div><div class="lbl">Record colour</div></div><div class="seg" id="segVinyl"><button data-v="album">Album</button><button data-v="amber">Amber</button><button data-v="black">Black</button><button data-v="picture">Picture</button></div></div>
   <div class="row"><div><div class="lbl">Messages colours</div></div><div class="seg" id="segChat"><button data-v="0">Classic</button><button data-v="1">Album</button></div></div>
   <button class="danger" id="disconnect">Disconnect Spotify</button>
   <div class="foot">Swipe left or right to change the visual.</div>

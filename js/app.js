@@ -103,6 +103,7 @@ function loop() {
   if (!running) return;
   requestAnimationFrame(loop);
   if (document.hidden) return;
+  if (window.innerWidth !== W || window.innerHeight !== H) onResize();
   const t = now();
   const dt = lastT ? Math.min(0.1, Math.max(0, t - lastT)) : 0;
   lastT = t;
@@ -240,6 +241,7 @@ function updateSheet() {
   $('swMic').classList.toggle('on', settings.mic);
   $('swGlow').classList.toggle('on', settings.edgeGlow);
   for (const b of $('segChat').children) b.classList.toggle('on', Number(b.dataset.v) === settings.chatScheme);
+  for (const b of $('segVinyl').children) b.classList.toggle('on', b.dataset.v === settings.vinylColor);
   const st = micStatus();
   $('micSub').textContent = !settings.mic ? 'Off — visuals use a built-in beat'
     : st === 'denied' ? 'Microphone blocked. Allow it for this site in Settings › Apps › Safari, then reopen Orbit.'
@@ -257,6 +259,7 @@ $('swMic').onclick = async () => {
   updateSheet();
 };
 $('swGlow').onclick = () => { setSetting('edgeGlow', !settings.edgeGlow); applyStyleChrome(); updateSheet(); };
+$('segVinyl').onclick = e => { const v = e.target.dataset?.v; if (v) { setSetting('vinylColor', v); updateSheet(); } };
 $('segChat').onclick = e => { const v = e.target.dataset?.v; if (v != null) { setSetting('chatScheme', Number(v)); updateSheet(); } };
 let confirmDisconnect = false;
 $('disconnect').onclick = () => {
@@ -298,6 +301,7 @@ function onResize() {
   for (const id of ['bd0', 'bd1']) $(id).style.filter = `blur(${Math.round(80 * s)}px)`;
 }
 window.addEventListener('resize', () => { clearTimeout(onResize.t); onResize.t = setTimeout(onResize, 120); });
+window.addEventListener('orientationchange', () => { for (const ms of [100, 400, 900]) setTimeout(onResize, ms); });
 on('settings', k => { if (k === 'style' && viz && viz.style !== settings.style) setStyle(settings.style); });
 
 // iPadOS can briefly fire touchmove scroll/zoom gestures on the page; keep it fixed like an app.
